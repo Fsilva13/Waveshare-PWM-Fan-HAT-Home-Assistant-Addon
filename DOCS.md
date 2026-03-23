@@ -28,6 +28,9 @@ delta_temp: 5             # Minimum temperature change to trigger update
 update_interval: 2        # Update interval in seconds
 rotate_oled: false        # Rotate the OLED display (true/false)
 display_mode: fan_status  # Display mode: fan_status or ip_address
+oled_shift_enabled: false # Shift OLED text to reduce burn-in risk
+oled_shift_interval: 30   # Seconds between pixel-shift steps
+oled_blank_timeout: 0     # Seconds before blanking static screen (0 disables)
 ```
 
 ---
@@ -63,6 +66,21 @@ display_mode: fan_status  # Display mode: fan_status or ip_address
 - **Type:** List (fan_status | ip_address)
 - **Default:** `fan_status`
 - **Description:** Choose what information to display on the OLED screen.
+
+### oled_shift_enabled
+- **Type:** Boolean
+- **Default:** `false`
+- **Description:** Enables 1px periodic text shifting to reduce OLED burn-in risk.
+
+### oled_shift_interval
+- **Type:** Integer (seconds)
+- **Default:** `30`
+- **Description:** Interval between pixel-shift steps. Must be greater than `0`.
+
+### oled_blank_timeout
+- **Type:** Integer (seconds)
+- **Default:** `0`
+- **Description:** Blanks the OLED after unchanged content for N seconds. Set `0` to disable.
 
 ---
 
@@ -110,6 +128,16 @@ display_mode: ip_address
 ```
 
 **Note:** IP address is cached and updates every 60 seconds to minimize network overhead.
+
+---
+
+## OLED Burn-In Protection
+
+Two optional protections are available:
+- **Pixel Shift:** cycles text through small 1px offsets
+- **Idle Blank:** blanks the screen after unchanged content for the configured timeout
+
+Both are disabled by default.
 
 ---
 
@@ -185,9 +213,15 @@ You should see `/dev/i2c-1` or `/dev/i2c-0`
 **Causes:**
 - No network connection
 - Network not configured
-- Firewall blocking UDP to 8.8.8.8
+- Firewall or policy blocking outbound UDP route probing
+- Isolated network with no external default route and no hostname IPv4 mapping
 
 **Solution:** Check network settings and wait 60 seconds for cache refresh.
+
+### OLED Unexpectedly Blanks
+**Cause:** `oled_blank_timeout` is enabled and content has not changed for the configured interval.
+
+**Solution:** Set `oled_blank_timeout: 0` to disable, or increase the timeout.
 
 ### Fan Not Running
 **Check:**
@@ -215,12 +249,4 @@ You should see `/dev/i2c-1` or `/dev/i2c-0`
 
 ---
 
-## Support
-
-- **Hardware Documentation:** https://www.waveshare.com/wiki/Fan_HAT
-- **GitHub Repository:** https://github.com/gmichalos/Waveshare-PWM-Fan-HAT-Home-Assistant-Addon
-- **Issues:** Report bugs on GitHub
-
----
-
-**Version:** 0.2.0
+**Version:** 0.3.0

@@ -13,6 +13,7 @@ Home Assistant addon for the Waveshare PWM Controlled Fan HAT with OLED display 
   - **IP Address Mode**: Shows temperature, fan speed, and IP address
 - ⚙️ **Fully Configurable** - Customize temperature thresholds, update intervals, and display settings
 - 🔁 **Display Rotation** - 180° rotation support for flexible mounting
+- 🛡️ **OLED Burn-In Protection** - Optional pixel shift and idle blanking
 - 💾 **IP Caching** - Efficient IP detection with 60-second caching
 
 ## Hardware Requirements
@@ -55,11 +56,14 @@ See [Home Assistant I2C Documentation](https://www.home-assistant.io/common-task
 
 ```yaml
 fan_min_temp: 25        # Minimum temperature (°C) to start the fan
-fan_max_temp: 80        # Maximum temperature (°C) for full fan speed
+fan_max_temp: 80        # Maximum temperature (°C) for full fan speed (must be > fan_min_temp)
 delta_temp: 5           # Minimum temperature change to trigger update
 update_interval: 2      # Update interval in seconds
 rotate_oled: false      # Rotate the OLED display 180 degrees
 display_mode: fan_status # Display mode: fan_status or ip_address
+oled_shift_enabled: false # Shift OLED text to reduce burn-in risk
+oled_shift_interval: 30   # Seconds between pixel-shift steps
+oled_blank_timeout: 0     # Seconds before blanking static screen (0 disables)
 ```
 
 ### Configuration Options
@@ -67,11 +71,14 @@ display_mode: fan_status # Display mode: fan_status or ip_address
 | Option | Type | Default | Description |
 |--------|------|---------|-------------|
 | `fan_min_temp` | integer | `25` | Temperature (°C) at which the fan starts running |
-| `fan_max_temp` | integer | `80` | Temperature (°C) at which the fan runs at 100% speed |
+| `fan_max_temp` | integer | `80` | Temperature (°C) at which the fan runs at 100% speed (must be greater than `fan_min_temp`) |
 | `delta_temp` | integer | `5` | Minimum temperature change (°C) to trigger fan speed update |
 | `update_interval` | integer | `2` | Display and sensor update interval in seconds |
 | `rotate_oled` | boolean | `false` | Rotate display 180° (useful for inverted mounting) |
 | `display_mode` | list | `fan_status` | Choose between `fan_status` or `ip_address` |
+| `oled_shift_enabled` | boolean | `false` | Enable 1px periodic text shifting to reduce burn-in risk |
+| `oled_shift_interval` | integer | `30` | Seconds between shift steps (must be > 0) |
+| `oled_blank_timeout` | integer | `0` | Blank display after unchanged content for N seconds (`0` disables) |
 
 ### Display Modes
 
@@ -118,6 +125,18 @@ display_mode: ip_address
 - Automatic positioning for optimal readability
 - Temperature displayed without decimals in IP mode to save space
 
+### OLED Burn-In Protection
+- **Pixel Shift (optional)**: Cycles text positions through small 1px offsets
+- **Idle Blank (optional)**: Blanks the screen after unchanged content for a configured timeout
+- Both features are disabled by default and can be enabled independently
+
+**Recommended anti-burn profile (24/7 display use):**
+```yaml
+oled_shift_enabled: true   # Enable 1px shifting
+oled_shift_interval: 30    # Shift every 30 seconds
+oled_blank_timeout: 300    # Blank after 5 minutes of unchanged content
+```
+
 ## Fan Control Logic
 
 The fan speed is calculated based on a linear relationship between minimum and maximum temperatures:
@@ -130,6 +149,8 @@ elif temp >= fan_max_temp:
 else:
     speed = (temp - fan_min_temp) / (fan_max_temp - fan_min_temp) × 100%
 ```
+
+**Validation rule:** `fan_max_temp` must be greater than `fan_min_temp`. Invalid values are rejected at startup.
 
 ### Delta Temperature Feature
 
@@ -147,14 +168,16 @@ The `delta_temp` setting prevents constant fan speed adjustments from minor temp
 
 ### How It Works
 The addon detects your primary IP address by:
-1. Opening a UDP socket connection to 8.8.8.8:80 (Google DNS)
-2. Reading the local socket address (your IP)
-3. Closing the connection (no data is transmitted)
+1. Opening a UDP socket connection (no payload sent) with a short timeout
+2. Probing common outbound routes (`8.8.8.8:80`, then `1.1.1.1:80`)
+3. Reading the local socket address (your IP)
+4. Falling back to hostname IPv4 resolution when no external route is available
 
 ### Caching Mechanism
 - IP is cached for **60 seconds** to reduce unnecessary network calls
 - Automatically refreshes every minute
 - Falls back to "No IP" if network is unavailable
+- Failed refresh attempts are also throttled by the same cache interval
 - Updates immediately on addon restart
 
 ### Supported Interfaces
@@ -187,12 +210,29 @@ You should see `/dev/i2c-1` or `/dev/i2c-0`
 **Possible causes:**
 1. No network connection
 2. Network interface not configured
-3. Firewall blocking outbound UDP to 8.8.8.8
+3. Firewall or policy blocking outbound UDP route probing
+4. Isolated network with no external default route and no hostname IPv4 mapping
 
 **Solution:**
 - Check network connection in Home Assistant
 - Verify network settings
 - Wait 60 seconds for cache refresh
+
+### OLED Unexpectedly Blanks
+
+**Possible cause:** `oled_blank_timeout` is enabled and on-screen content has not changed for the configured interval.
+
+**Solution:**
+- Set `oled_blank_timeout: 0` to disable blanking
+- Or increase timeout to a larger value (for example `300`)
+
+### Addon Exits on Startup with Invalid Temperature Range
+
+**Error:** Invalid configuration (`fan_max_temp` must be greater than `fan_min_temp`)
+
+**Solution:**
+- Ensure `fan_max_temp` is strictly higher than `fan_min_temp`
+- Example valid pair: `fan_min_temp: 25`, `fan_max_temp: 80`
 
 ### Fan Not Running
 
@@ -296,8 +336,8 @@ This project is licensed under the GNU General Public License v3.0 - see the [LI
 
 ## Credits
 
-- **Original Author**: [Fsilva13](https://github.com/Fsilva13/Waveshare-PWM-Fan-HAT-Home-Assistant-Addon)
-- **Modified By**: [gmichalos](https://github.com/gmichalos)
+- **Author**: [Fsilva13](https://github.com/Fsilva13)
+- **Credits**: [gmichalos](https://github.com/gmichalos)
 - **Hardware**: [Waveshare Electronics](https://www.waveshare.com)
 
 ## Support
@@ -307,6 +347,13 @@ This project is licensed under the GNU General Public License v3.0 - see the [LI
 - **Home Assistant**: [Community Forum](https://community.home-assistant.io)
 
 ## Changelog
+
+### v0.3.0
+- ✅ Added startup validation for invalid fan ranges (`fan_max_temp` must be greater than `fan_min_temp`)
+- 🌐 Hardened IP detection with timeout, socket-safe cleanup, and fallback lookup for isolated networks
+- 🧠 Improved IP cache behavior by throttling retries after failed refresh attempts
+- 🛠️ Moved hardware initialization into `PwmFanHat` instance setup to avoid import-time side effects
+- 🛡️ Added optional OLED burn-in protection (pixel shift and idle blank timeout)
 
 ### v0.2.0
 - ✨ Added IP address display mode

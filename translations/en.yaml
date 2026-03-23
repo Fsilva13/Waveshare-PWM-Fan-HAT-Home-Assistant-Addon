@@ -14,3 +14,15 @@ configuration:
   rotate_oled:
     name: Rotate OLED
     description: Rotate the OLED display 180 degrees. Restart Addon after change!
+  display_mode:
+    name: Display Mode
+    description: Select fan status or IP address display mode. Restart Addon after change!
+  oled_shift_enabled:
+    name: OLED Pixel Shift
+    description: Periodically shift text by 1 pixel to reduce burn-in risk. Restart Addon after change!
+  oled_shift_interval:
+    name: OLED Shift Interval
+    description: Seconds between pixel-shift steps (must be greater than 0). Restart Addon after change!
+  oled_blank_timeout:
+    name: OLED Blank Timeout
+    description: Seconds without display changes before blanking screen (0 disables). Restart Addon after change!

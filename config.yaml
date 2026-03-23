@@ -1,6 +1,6 @@
 name: "Waveshare PWM Fan HAT"
 description: "PWM fan and display support for the Waveshare PWM fan HAT."
-version: "0.2.0"
+version: "0.3.0"
 slug: "pwm_fan_hat"
 init: false
 host_network: true
@@ -21,6 +21,9 @@ options:
   update_interval: 2
   rotate_oled: false
   display_mode: fan_status
+  oled_shift_enabled: false
+  oled_shift_interval: 30
+  oled_blank_timeout: 0
 schema:
   fan_min_temp: int
   fan_max_temp: int
@@ -28,3 +31,6 @@ schema:
   update_interval: int
   rotate_oled: bool
   display_mode: list(fan_status|ip_address)
+  oled_shift_enabled: bool
+  oled_shift_interval: int
+  oled_blank_timeout: int
